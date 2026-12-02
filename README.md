@@ -12,7 +12,7 @@ Interactive map of North Carolina UAS (drone) teams from the NCEM UAS roster int
 4. The live map updates within a minute or two.
 
 Keep the column headers from the Forms export as they are; the map finds columns by their header names.
-Older duplicate submissions (#18, #23, #30, #31) are hidden by the map.
+Every row in roster.csv is shown, so remove duplicate submissions from the file before uploading.
 
 ## Marker colors
 

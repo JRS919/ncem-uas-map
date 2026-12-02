@@ -440,24 +440,26 @@ function applyShade(){
   gCounties.selectAll("path").style("fill",d=>{ if(!state.shade) return null; const n=countyCounts.get((d.properties.name||"").toLowerCase())||0; return n?sc(n):null; });
 }
 function placedPositions(){
-  // spread out teams that share a location
+  // teams sharing a town are arranged in a small ring, spaced in screen pixels so they never stack
   const groups=d3.group(TEAMS.filter(t=>t.lat!=null),t=>t.lat.toFixed(2)+","+t.lon.toFixed(2));
   for(const arr of groups.values()){
     arr.sort((a,b)=>(+a.id||0)-(+b.id||0));
+    const n=arr.length, ring=n===1?0:Math.max(1.15,(n*2.25)/(2*Math.PI));
     arr.forEach((t,i)=>{
-      if(arr.length===1){t.plat=t.lat;t.plon=t.lon;return;}
-      const a=(i/arr.length)*2*Math.PI-Math.PI/2, r=0.045+0.006*arr.length;
-      t.plat=t.lat+r*Math.sin(a)*.8; t.plon=t.lon+r*Math.cos(a)/Math.cos(t.lat*Math.PI/180);
+      t.plat=t.lat; t.plon=t.lon;
+      const a=(i/n)*2*Math.PI-Math.PI/2;
+      t.ox=ring*Math.cos(a); t.oy=ring*Math.sin(a);   // in marker-radius units
     });
   }
 }
+function mpos(t,k){ const p=projection([t.plon,t.plat]); return [p[0]+t.ox*R/k, p[1]+t.oy*R/k]; }
 let R=innerWidth<=820?7:7.5;
 function drawMarkers(){
   if(!projection) return;
   const placed=TEAMS.filter(t=>t.lat!=null);
   gMarkers.selectAll("circle").data(placed,d=>d.id).join("circle")
     .attr("class",d=>"marker "+d.cat+(state.sel===d?" sel":"")+(matches(d)?"":" dim"))
-    .attr("cx",d=>projection([d.plon,d.plat])[0]).attr("cy",d=>projection([d.plon,d.plat])[1])
+    .attr("cx",d=>mpos(d,curT.k)[0]).attr("cy",d=>mpos(d,curT.k)[1])
     .attr("r",d=>(state.sel===d?R*1.45:R)/curT.k).attr("fill",d=>CATS[d.cat].fill)
     .on("click",(e,d)=>{e.stopPropagation();select(d,false);})
     .on("mousemove",(e,d)=>showTip(e,d.team)).on("mouseleave",hideTip);
@@ -513,7 +515,7 @@ function placePopup(){
   if(!t||!projection||innerWidth<=820) return;
   const box=document.getElementById("main").getBoundingClientRect();
   if(t.lat==null){pop.style.left=(box.width-pop.offsetWidth-60)+"px";pop.style.top="14px";return;}
-  const p=curT.apply(projection([t.plon,t.plat]));
+  const q=curT.apply(projection([t.plon,t.plat])), p=[q[0]+t.ox*R, q[1]+t.oy*R];
   const w=pop.offsetWidth||370, h=pop.offsetHeight||300;
   let x=p[0]+18, y=p[1]-h/2;
   if(x+w>box.width-56) x=p[0]-w-18;
@@ -539,7 +541,7 @@ function setTeams(list,source){
 /* ---------- wiring ---------- */
 zoom=d3.zoom().scaleExtent([1,14]).on("zoom",e=>{
   curT=e.transform; gRoot.attr("transform",curT);
-  gMarkers.selectAll("circle").attr("r",d=>(state.sel===d?R*1.45:R)/curT.k);
+  gMarkers.selectAll("circle").attr("r",d=>(state.sel===d?R*1.45:R)/curT.k).attr("cx",d=>mpos(d,curT.k)[0]).attr("cy",d=>mpos(d,curT.k)[1]);
   gLabels.style("display",curT.k>=1.8?null:"none").selectAll("text").style("font-size",(9.5/curT.k)+"px");
   placePopup(); hideTip();
 });
